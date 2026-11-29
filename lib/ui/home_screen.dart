@@ -34,7 +34,7 @@ class HomeScreen extends StatelessWidget {
     final mif = context.mif;
     final now = store.now();
     final month = store.monthSummary(now);
-    final recent = store.operations.take(5).toList();
+    final recent = store.householdOperations.take(5).toList();
     final name = store.settings.memberName;
     final greeting = now.hour < 18 ? 'Bonjour' : 'Bonsoir';
     final onGreen = Theme.of(context).colorScheme.onPrimary;

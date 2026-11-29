@@ -139,6 +139,77 @@ void main() {
     expect(store.personalBalance, 0);
   });
 
+  test('espace foyer et espace argent personnel séparés', () async {
+    final (store, purse, momo) = await setup();
+    Future<Operation> add(
+      OperationType type, {
+      String? from,
+      String? to,
+      bool personal = false,
+      int amount = 1000,
+    }) => store.addOperation(
+      type: type,
+      amount: amount,
+      date: clock,
+      categoryId: type == OperationType.transfer ? null : 'cat-loisirs',
+      sourceWalletId: from,
+      targetWalletId: to,
+      personal: personal,
+    );
+    final depot = await add(
+      OperationType.transfer,
+      from: bank,
+      to: purse.id,
+      amount: 20000,
+    );
+    final pourMoi = await add(
+      OperationType.expense,
+      from: purse.id,
+      personal: true,
+      amount: 3000,
+    );
+    final pourLeFoyer = await add(
+      OperationType.expense,
+      from: momo.id,
+      amount: 2000,
+    );
+    final entreMoi = await add(
+      OperationType.transfer,
+      from: purse.id,
+      to: momo.id,
+      amount: 5000,
+    );
+    final cadeau = await add(
+      OperationType.income,
+      to: purse.id,
+      personal: true,
+      amount: 4000,
+    );
+    final marche = await add(OperationType.expense, from: bank, amount: 7000);
+
+    expect(store.householdOperationsInMonth(nov).map((o) => o.id).toSet(), {
+      depot.id,
+      pourLeFoyer.id,
+      marche.id,
+    });
+    expect(store.personalOperationsInMonth(nov).map((o) => o.id).toSet(), {
+      depot.id,
+      pourMoi.id,
+      pourLeFoyer.id,
+      entreMoi.id,
+      cadeau.id,
+    });
+    expect(store.personalEffect(depot), 20000);
+    expect(store.personalEffect(pourMoi), -3000);
+    expect(store.personalEffect(pourLeFoyer), -2000);
+    expect(store.personalEffect(entreMoi), 0);
+    expect(store.personalEffect(cadeau), 4000);
+    expect(store.personalEffect(marche), 0);
+    // Présélection : le dernier portefeuille du foyer, ou personnel.
+    expect(store.lastWalletFor(OperationType.expense), bank);
+    expect(store.lastWalletFor(OperationType.expense, personal: true), momo.id);
+  });
+
   test("désactiver l'argent personnel arrête le versement", () async {
     final (store, purse, _) = await setup();
     await store.setupPersonalMoney(

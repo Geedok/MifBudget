@@ -167,7 +167,7 @@ class _QuickEntryScreenState extends State<QuickEntryScreen> {
     if (wallets.isEmpty) return;
     String fallback(String? id) => id ?? wallets.first.id;
     if (_type.isSavings) {
-      final current = store.currentWallets.map((w) => w.id).toList();
+      final current = store.householdCurrentWallets.map((w) => w.id).toList();
       final savings = store.savingsWallets.map((w) => w.id).toList();
       final last = store.lastWalletFor(OperationType.transfer);
       final currentId = (current.contains(last) ? last : current.firstOrNull);
@@ -182,12 +182,24 @@ class _QuickEntryScreenState extends State<QuickEntryScreen> {
       _toId = deposit ? savingsId : currentId;
       _syncGoal(store);
     } else if (_type == OperationType.transfer) {
-      _fromId ??= fallback(store.lastWalletFor(OperationType.transfer));
+      _fromId ??= fallback(
+        wallets.any((w) => w.id == widget.initialWalletId)
+            ? widget.initialWalletId
+            : store.lastWalletFor(OperationType.transfer),
+      );
       _toId ??= wallets
           .firstWhere((w) => w.id != _fromId, orElse: () => wallets.first)
           .id;
     } else {
-      _walletId = fallback(store.lastWalletFor(_type));
+      // Depuis l'espace foyer : le dernier portefeuille du foyer utilisé,
+      // sinon le premier du foyer ; depuis l'espace argent personnel, le
+      // portefeuille personnel indiqué.
+      final initial = widget.initialWalletId;
+      _walletId = wallets.any((w) => w.id == initial)
+          ? initial
+          : store.lastWalletFor(_type) ??
+                wallets.where((w) => !w.isPersonal).firstOrNull?.id ??
+                wallets.first.id;
     }
   }
 

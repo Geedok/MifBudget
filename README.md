@@ -83,6 +83,10 @@ Application Android de budget familial (Flutter). Voir `CLAUDE.md` pour le cahie
 - « Supprimer ce portefeuille » en bas de sa fiche : supprimé pour de bon s'il n'a jamais servi, archivé sinon (historique gardé).
 - Réglages → Portefeuilles archivés : les remettre en service.
 
+**Espace foyer et espace argent personnel** (version 1.0.6)
+- Accueil, Opérations, Budgets, Épargnes et Rapports ne montrent que les opérations du foyer.
+- « Mon argent personnel » (carte de l'Accueil) : toutes ses opérations du mois (versements reçus, dépenses, transferts, dépenses payées pour le foyer), avec son propre bouton +.
+
 ### Firebase
 
 - Projet `mifbudget`, configuration Android dans `android/app/google-services.json` (empreintes SHA-1 et SHA-256 de la clé de signature déclarées dans la console).

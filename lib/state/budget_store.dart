@@ -399,6 +399,43 @@ class BudgetStore extends ChangeNotifier {
       .where((o) => o.date.year == month.year && o.date.month == month.month)
       .toList();
 
+  /// Opération du foyer (visible des deux) : tout sauf l'argent personnel
+  /// (dépense « pour moi », revenu reçu sur un portefeuille personnel,
+  /// transfert entre portefeuilles personnels).
+  bool isHouseholdOperation(Operation o) {
+    if (o.personal) return false;
+    if (o.type != OperationType.transfer) return true;
+    final from = wallet(o.sourceWalletId);
+    final to = wallet(o.targetWalletId);
+    return !((from?.isPersonal ?? false) && (to?.isPersonal ?? false));
+  }
+
+  /// Espace foyer : les opérations du foyer seulement.
+  List<Operation> get householdOperations =>
+      operations.where(isHouseholdOperation).toList();
+
+  List<Operation> householdOperationsInMonth(DateTime month) =>
+      operationsInMonth(month).where(isHouseholdOperation).toList();
+
+  /// Opération qui touche un de mes portefeuilles personnels (versement
+  /// reçu, dépôt, dépense, cadeau, transfert entre eux, dépense du foyer
+  /// payée avec l'un d'eux).
+  bool concernsMyPersonalMoney(Operation o) =>
+      isPersonalWallet(o.sourceWalletId) || isPersonalWallet(o.targetWalletId);
+
+  /// Espace argent personnel : mes opérations d'argent personnel du mois.
+  List<Operation> personalOperationsInMonth(DateTime month) =>
+      operationsInMonth(month).where(concernsMyPersonalMoney).toList();
+
+  /// Effet d'une opération sur mon argent personnel : + entrée, − sortie,
+  /// 0 entre mes portefeuilles personnels.
+  int personalEffect(Operation o) {
+    final into = isPersonalWallet(o.targetWalletId);
+    final outOf = isPersonalWallet(o.sourceWalletId);
+    if (into == outOf) return 0;
+    return into ? o.amount : -o.amount;
+  }
+
   /// Solde = solde de départ + entrées − sorties.
   int walletBalance(String walletId) {
     final w = wallet(walletId);
@@ -1294,18 +1331,23 @@ class BudgetStore extends ChangeNotifier {
     return [...used, ...rest].take(count).toList();
   }
 
-  /// Portefeuille de la dernière opération de ce type, pour le présélectionner.
-  String? lastWalletFor(OperationType type) {
-    final ops = _data.operations.where((o) => !o.deleted && o.type == type);
+  /// Portefeuille de la dernière opération de ce type, pour le
+  /// présélectionner : parmi ceux du foyer, ou parmi mes portefeuilles
+  /// personnels ([personal], saisie depuis l'espace argent personnel).
+  String? lastWalletFor(OperationType type, {bool personal = false}) {
+    String? walletOf(Operation o) =>
+        type == OperationType.income ? o.targetWalletId : o.sourceWalletId;
+    final ops = _data.operations.where((o) {
+      if (o.deleted || o.type != type) return false;
+      final w = wallet(walletOf(o));
+      return w != null && !w.archived && w.isPersonal == personal;
+    });
+    // À égalité d'heure, la dernière enregistrée l'emporte.
     Operation? last;
     for (final o in ops) {
-      if (last == null || o.createdAt.isAfter(last.createdAt)) last = o;
+      if (last == null || !o.createdAt.isBefore(last.createdAt)) last = o;
     }
-    if (last == null) return null;
-    final id = type == OperationType.income
-        ? last.targetWalletId
-        : last.sourceWalletId;
-    return wallet(id)?.archived == false ? id : null;
+    return last == null ? null : walletOf(last);
   }
 
   // ------------------------------------------------------------- Écriture

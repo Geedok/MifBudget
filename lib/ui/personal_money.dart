@@ -77,8 +77,9 @@ class PersonalMoneyCard extends StatelessWidget {
   }
 }
 
-/// « Mon argent personnel » : reste, dépenses du mois par catégorie, mois
-/// par mois, et mes dépenses. Visible par soi seul.
+/// Espace « Mon argent personnel », séparé de l'espace foyer : reste,
+/// dépenses du mois par catégorie, mois par mois, et toutes les opérations
+/// de mon argent personnel, avec son propre bouton +. Visible par soi seul.
 class PersonalMoneyScreen extends StatefulWidget {
   const PersonalMoneyScreen({super.key});
 
@@ -102,12 +103,30 @@ class _PersonalMoneyScreenState extends State<PersonalMoneyScreen> {
     final received = store.personalReceived(month);
     final spent = store.personalSpent(month);
     final byCategory = store.personalByCategory(month);
-    final expenses = store.personalExpenses(month);
+    final ops = store.personalOperationsInMonth(month);
     final dark = Theme.of(context).brightness == Brightness.dark;
     final heroBg = dark ? mif.card : mif.text;
     final heroFg = dark ? mif.text : mif.background;
 
     return Scaffold(
+      floatingActionButton: store.personalWallets.isEmpty
+          ? null
+          : FloatingActionButton(
+              tooltip: 'Ajouter une opération personnelle',
+              backgroundColor: mif.terracotta,
+              foregroundColor: Colors.white,
+              shape: const CircleBorder(),
+              onPressed: () => openEntry(
+                context,
+                initialWalletId:
+                    store.lastWalletFor(
+                      OperationType.expense,
+                      personal: true,
+                    ) ??
+                    store.personalWallets.first.id,
+              ),
+              child: const Icon(Icons.add, size: 30),
+            ),
       appBar: AppBar(
         title: const Text('Mon argent personnel'),
         actions: [
@@ -119,7 +138,7 @@ class _PersonalMoneyScreenState extends State<PersonalMoneyScreen> {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -190,7 +209,7 @@ class _PersonalMoneyScreenState extends State<PersonalMoneyScreen> {
                   const SizedBox(height: 10),
                   Text(
                     '${formatFcfa(spent)} dépensés en ${monthName(month)} · '
-                    'seul le versement mensuel est visible du foyer',
+                    'vos dépenses pour vous restent privées',
                     style: TextStyle(
                       fontSize: 12,
                       color: heroFg.withValues(alpha: 0.8),
@@ -281,20 +300,20 @@ class _PersonalMoneyScreenState extends State<PersonalMoneyScreen> {
               onSelected: (m) => setState(() => _month = m),
             ),
           ),
-          _Header('Mes dépenses'),
+          _Header('Mes opérations'),
           MifCard(
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                for (final op in expenses) _PersonalExpenseTile(operation: op),
-                if (expenses.isEmpty)
+                for (final op in ops) _PersonalOperationTile(operation: op),
+                if (ops.isEmpty)
                   Padding(
                     padding: const EdgeInsets.all(16),
                     child: Text(
-                      'Aucune dépense personnelle en ${monthName(month)}. '
-                      'Payez avec votre portefeuille personnel dans la saisie '
-                      'rapide : vous seul la verrez.',
+                      'Aucune opération en ${monthName(month)}. Touchez + '
+                      'pour saisir une dépense avec votre argent personnel : '
+                      'vous seul la verrez.',
                       style: TextStyle(fontSize: 14, color: mif.textSecondary),
                     ),
                   ),
@@ -657,10 +676,11 @@ class _PersonalMoneySetupScreenState extends State<PersonalMoneySetupScreen> {
   }
 }
 
-/// Une dépense personnelle : sa note (ou sa catégorie), le portefeuille et
-/// le jour. Toucher pour la modifier.
-class _PersonalExpenseTile extends StatelessWidget {
-  const _PersonalExpenseTile({required this.operation});
+/// Une opération de mon argent personnel, vue de l'argent personnel :
+/// + quand l'argent arrive (versement, dépôt, cadeau), − quand il part,
+/// sans signe entre mes portefeuilles. Toucher pour la modifier.
+class _PersonalOperationTile extends StatelessWidget {
+  const _PersonalOperationTile({required this.operation});
 
   final Operation operation;
 
@@ -669,20 +689,49 @@ class _PersonalExpenseTile extends StatelessWidget {
     final store = StoreScope.of(context);
     final mif = context.mif;
     final op = operation;
+    final effect = store.personalEffect(op);
+    final isTransfer = op.type == OperationType.transfer;
+    // Une dépense du foyer qui arrive sur mon argent personnel : le
+    // versement (mensuel ou ponctuel).
+    final allowance = op.type == OperationType.expense && effect > 0;
+    String name(String? id) => store.wallet(id)?.name ?? '';
+    final title = allowance
+        ? 'Versement reçu'
+        : op.note.isNotEmpty
+        ? op.note
+        : isTransfer
+        ? 'Transfert'
+        : operationTitle(store, op);
+    final where = effect == 0
+        ? '${name(op.sourceWalletId)} → ${name(op.targetWalletId)}'
+        : effect > 0
+        ? name(op.targetWalletId)
+        : name(op.sourceWalletId);
+    final forHousehold =
+        op.type == OperationType.expense && !op.personal && effect < 0;
     return InkWell(
       onTap: () => openEntry(context, existing: op),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         child: Row(
           children: [
-            CategoryBadge(category: store.topCategory(op.categoryId)),
+            CategoryBadge(
+              category: isTransfer || allowance
+                  ? null
+                  : store.topCategory(op.categoryId),
+              icon: isTransfer
+                  ? Icons.swap_horiz
+                  : allowance
+                  ? Icons.savings_outlined
+                  : null,
+            ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    op.note.isNotEmpty ? op.note : operationTitle(store, op),
+                    title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -694,7 +743,8 @@ class _PersonalExpenseTile extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     [
-                      ?store.wallet(op.sourceWalletId)?.name,
+                      if (where.isNotEmpty) where,
+                      if (forHousehold) 'pour le foyer',
                       dayLabel(op.date, now: store.now()).toLowerCase(),
                     ].join(' · '),
                     maxLines: 1,
@@ -706,11 +756,16 @@ class _PersonalExpenseTile extends StatelessWidget {
             ),
             const SizedBox(width: 12),
             Text(
-              formatSigned(-op.amount),
+              effect == 0 ? formatAmount(op.amount) : formatSigned(effect),
               style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
-                color: mif.text,
+                color: effect > 0
+                    ? mif.income
+                    : effect == 0
+                    ? mif.textSecondary
+                    : mif.text,
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
           ],

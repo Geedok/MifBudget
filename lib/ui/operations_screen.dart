@@ -8,7 +8,8 @@ import 'home_shell.dart';
 import 'widgets/charts.dart';
 import 'widgets/common.dart';
 
-/// Opérations d'un mois, regroupées par jour. Toucher pour modifier,
+/// Opérations du foyer d'un mois (sans l'argent personnel, qui a son
+/// espace), regroupées par jour. Toucher pour modifier,
 /// glisser vers la gauche pour supprimer (annulable).
 class OperationsScreen extends StatefulWidget {
   const OperationsScreen({super.key});
@@ -26,7 +27,7 @@ class _OperationsScreenState extends State<OperationsScreen> {
     final mif = context.mif;
     final now = store.now();
     final month = _month ?? DateTime(now.year, now.month);
-    final ops = store.operationsInMonth(month);
+    final ops = store.householdOperationsInMonth(month);
     final summary = store.monthSummary(month);
 
     final byDay = <DateTime, List<Operation>>{};

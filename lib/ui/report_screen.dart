@@ -39,7 +39,7 @@ class _ReportScreenState extends State<ReportScreen> {
     };
     final expenses = store.totalsByCategory(month, CategoryKind.expense);
     final incomeOps = store
-        .operationsInMonth(month)
+        .householdOperationsInMonth(month)
         .where((o) => o.type == OperationType.income)
         .toList();
 

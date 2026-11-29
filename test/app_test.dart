@@ -902,5 +902,29 @@ void main() {
       find.textContaining('2${nbsp}000${nbsp}FCFA dépensés en novembre'),
       findsOneWidget,
     );
+    // Espace argent personnel : ses opérations, vues de l'argent personnel.
+    await tester.scrollUntilVisible(
+      find.text('Mes opérations'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('−2${nbsp}000'), findsOneWidget);
+    expect(find.text('+5${nbsp}000'), findsOneWidget);
+    // Son bouton + présélectionne le portefeuille personnel.
+    await tester.tap(find.byTooltip('Ajouter une opération personnelle'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pour'), findsOneWidget);
+    await tester.tap(find.byTooltip('Fermer'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Retour'));
+    await tester.pumpAndSettle();
+
+    // Espace foyer : la dépense personnelle n'y apparaît pas.
+    expect(find.text('−2${nbsp}000'), findsNothing);
+    await tester.tap(find.text('Opérations').last);
+    await tester.pumpAndSettle();
+    expect(find.text('−2${nbsp}000'), findsNothing);
+    expect(find.text('Transport'), findsNothing);
   });
 }
