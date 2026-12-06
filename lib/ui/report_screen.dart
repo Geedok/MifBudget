@@ -140,6 +140,7 @@ class _ReportScreenState extends State<ReportScreen> {
           ],
         ),
       ),
+      _FamilySpending(month: month),
       _Section(
         title: 'Revenus par source',
         child: incomes.isEmpty
@@ -418,6 +419,90 @@ class _OthersLine extends StatelessWidget {
             '${formatAmount(amount)} · ${formatPercent(of == 0 ? 0 : amount / of)}',
             style: TextStyle(fontSize: 13, color: mif.text),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Ce que la famille a dépensé dans le mois : le foyer (sans l'argent de
+/// poche versé), mes dépenses personnelles, et celles de mon conjoint s'il
+/// partage son total.
+class _FamilySpending extends StatelessWidget {
+  const _FamilySpending({required this.month});
+
+  final DateTime month;
+
+  @override
+  Widget build(BuildContext context) {
+    final store = StoreScope.of(context);
+    final mif = context.mif;
+    final partners = store.partners;
+    final hasPersonal =
+        store.personalWallets.isNotEmpty || store.personalSpent(month) > 0;
+    // Rien de plus que le bilan du foyer sans argent personnel ni conjoint.
+    if (!hasPersonal && partners.isEmpty) return const SizedBox.shrink();
+    final household = store.householdOwnSpending(month);
+    final mine = store.personalSpent(month);
+    final others = {
+      for (final MapEntry(:key, :value) in partners.entries)
+        value: store.sharedPersonalSpent(key, month),
+    };
+    final total =
+        household +
+        mine +
+        others.values.whereType<int>().fold<int>(0, (a, b) => a + b);
+    final complete = others.values.every((v) => v != null);
+    Widget line(String label, String value, {bool bold = false}) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: bold ? FontWeight.w700 : FontWeight.w400,
+                color: mif.text,
+              ),
+            ),
+          ),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: bold ? FontWeight.w700 : FontWeight.w600,
+              color: mif.text,
+            ),
+          ),
+        ],
+      ),
+    );
+    return _Section(
+      title: 'Dépenses de la famille',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          line('Le foyer (sans l\'argent de poche)', formatAmount(household)),
+          line('Moi (argent personnel)', formatAmount(mine)),
+          for (final MapEntry(:key, :value) in others.entries)
+            line(key, value == null ? 'non partagé' : formatAmount(value)),
+          const Divider(height: 16),
+          line(
+            complete ? 'Total' : 'Total connu',
+            formatFcfa(total),
+            bold: true,
+          ),
+          if (!complete)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                'Chacun choisit, dans « Mon argent personnel », de '
+                'partager ou non le total de ses dépenses (jamais le '
+                'détail).',
+                style: TextStyle(fontSize: 12, color: mif.textSecondary),
+              ),
+            ),
         ],
       ),
     );

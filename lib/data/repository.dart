@@ -36,6 +36,11 @@ class BudgetData {
   /// Prénoms des membres du foyer, par identifiant (synchronisation ;
   /// non enregistré localement).
   final Map<String, String> memberNames = {};
+
+  /// Totaux mensuels des dépenses personnelles que chaque membre a choisi
+  /// de partager : membre → « AAAA-MM » → montant (synchronisation ; non
+  /// enregistré localement).
+  final Map<String, Map<String, int>> sharedPersonalTotals = {};
   AppSettings settings;
   final List<Wallet> wallets;
   final List<Category> categories;
@@ -106,6 +111,13 @@ abstract class BudgetRepository {
 
   /// Suppression définitive d'un portefeuille qui n'a jamais servi.
   Future<void> removeWallet(String id);
+
+  /// Partage (ou retire, avec null) les totaux mensuels de mes dépenses
+  /// personnelles avec mon conjoint. Rien à faire sans foyer partagé.
+  Future<void> sharePersonalTotals(
+    String memberId,
+    Map<String, int>? totals,
+  ) async {}
 
   /// Range chaque document là où il doit être (commun au foyer ou privé)
   /// après un changement des règles de confidentialité. Rien à faire pour

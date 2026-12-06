@@ -185,6 +185,9 @@ class _RecurrenceFormScreenState extends State<RecurrenceFormScreen> {
   DateTime? _end;
   late bool _automatic;
   late bool _paused;
+
+  /// Revenu qui compte pour le mois suivant (salaire du 25…).
+  bool _nextMonth = false;
   bool _saving = false;
   bool _initialized = false;
 
@@ -205,12 +208,15 @@ class _RecurrenceFormScreenState extends State<RecurrenceFormScreen> {
       _end = r.endMonth;
       _automatic = r.automatic;
       _paused = r.paused;
+      _nextMonth = r.nextMonth;
       return;
     }
     final from = widget.fromOperation;
     _op = from ?? widget.template!;
     _automatic = false;
     _paused = false;
+    // Une opération déjà comptée pour le mois suivant le reste.
+    _nextMonth = from?.budgetMonth != null;
     if (from != null) {
       // L'opération saisie est l'échéance de son mois.
       _day = from.date.day;
@@ -266,6 +272,7 @@ class _RecurrenceFormScreenState extends State<RecurrenceFormScreen> {
           endMonth: () => _end,
           automatic: _automatic,
           paused: _paused,
+          nextMonth: _op.type == OperationType.income && _nextMonth,
         ),
       );
     } else {
@@ -282,6 +289,7 @@ class _RecurrenceFormScreenState extends State<RecurrenceFormScreen> {
         startMonth: _start,
         endMonth: _end,
         automatic: _automatic,
+        nextMonth: _nextMonth,
         linkedOperationId: widget.fromOperation?.id,
       );
     }
@@ -449,6 +457,20 @@ class _RecurrenceFormScreenState extends State<RecurrenceFormScreen> {
               ],
             ),
             const SizedBox(height: 12),
+            if (_op.type == OperationType.income)
+              SwitchListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                title: const Text('Compte pour le mois suivant'),
+                subtitle: Text(
+                  _nextMonth
+                      ? 'Reçu le $_day, il compte pour le mois suivant '
+                            '(ex. le salaire du 25 novembre compte pour '
+                            'décembre).'
+                      : 'Il compte pour le mois où il est reçu.',
+                ),
+                value: _nextMonth,
+                onChanged: (v) => setState(() => _nextMonth = v),
+              ),
             SwitchListTile(
               contentPadding: const EdgeInsets.symmetric(horizontal: 4),
               title: const Text('Enregistrer automatiquement'),

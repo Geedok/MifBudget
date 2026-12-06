@@ -263,6 +263,11 @@ class OperationTile extends StatelessWidget {
       );
       if (w != null) parts.add(w.name);
     }
+    // Revenu qui compte pour un autre mois que celui de sa date.
+    final bm = store.budgetMonthOf(op);
+    if (bm.year != op.date.year || bm.month != op.date.month) {
+      parts.add('pour ${monthName(bm)}');
+    }
     if (showDate) parts.add(dayLabel(op.date, now: store.now()).toLowerCase());
 
     // Transferts et épargne ne sont ni des revenus ni des dépenses.

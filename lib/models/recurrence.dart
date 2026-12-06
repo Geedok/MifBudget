@@ -20,6 +20,7 @@ class Recurrence {
     this.automatic = false,
     this.paused = false,
     this.stopped = false,
+    this.nextMonth = false,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -51,6 +52,9 @@ class Recurrence {
 
   /// Arrêtée définitivement (gardée pour l'historique).
   final bool stopped;
+
+  /// Revenu qui compte pour le mois suivant (ex. salaire versé le 25).
+  final bool nextMonth;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -94,6 +98,7 @@ class Recurrence {
     bool? automatic,
     bool? paused,
     bool? stopped,
+    bool? nextMonth,
     DateTime? updatedAt,
   }) => Recurrence(
     id: id,
@@ -115,6 +120,7 @@ class Recurrence {
     automatic: automatic ?? this.automatic,
     paused: paused ?? this.paused,
     stopped: stopped ?? this.stopped,
+    nextMonth: nextMonth ?? this.nextMonth,
     createdAt: createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
   );
@@ -135,6 +141,7 @@ class Recurrence {
     'automatique': automatic,
     'enPause': paused,
     'arretee': stopped,
+    'moisSuivant': nextMonth,
     'creeLe': createdAt.toIso8601String(),
     'modifieLe': updatedAt.toIso8601String(),
   };
@@ -155,6 +162,7 @@ class Recurrence {
     automatic: j['automatique'] as bool? ?? false,
     paused: j['enPause'] as bool? ?? false,
     stopped: j['arretee'] as bool? ?? false,
+    nextMonth: j['moisSuivant'] as bool? ?? false,
     createdAt: DateTime.parse(j['creeLe'] as String),
     updatedAt: DateTime.parse(j['modifieLe'] as String),
   );

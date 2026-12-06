@@ -87,6 +87,12 @@ Application Android de budget familial (Flutter). Voir `CLAUDE.md` pour le cahie
 - Accueil, Opérations, Budgets, Épargnes et Rapports ne montrent que les opérations du foyer.
 - « Mon argent personnel » (carte de l'Accueil) : toutes ses opérations du mois (versements reçus, dépenses, transferts, dépenses payées pour le foyer), avec son propre bouton +.
 
+**Revenus rattachés à un mois, bilan de la famille** (version 1.1.0)
+- À la saisie d'un revenu : « Compte pour le mois de » (ex. salaire reçu le 25 novembre, compté pour décembre). Récurrence de revenu : « Compte pour le mois suivant ».
+- Budgets : revenus du mois, total budgétisé et reste à budgétiser.
+- Rapports → Bilan : dépenses de la famille (le foyer sans l'argent de poche, mes dépenses personnelles, celles du conjoint s'il partage son total).
+- Mon argent personnel : « Partager le total avec mon conjoint » (le total du mois seulement).
+
 ### Firebase
 
 - Projet `mifbudget`, configuration Android dans `android/app/google-services.json` (empreintes SHA-1 et SHA-256 de la clé de signature déclarées dans la console).

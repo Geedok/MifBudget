@@ -268,6 +268,30 @@ void main() {
     expect(find.text('Ajouter un portefeuille'), findsOneWidget);
   });
 
+  testWidgets('un revenu reçu le 25 peut compter pour le mois suivant', (
+    tester,
+  ) async {
+    final store = await pumpApp(tester);
+    await tester.tap(find.byTooltip('Ajouter une opération'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Revenu'));
+    await tester.pumpAndSettle();
+    await type(tester, ['6', '5', '0', '000']);
+    await tester.tap(find.text('Salaires'));
+    await tester.pump();
+    await tester.ensureVisible(find.text('Décembre 2026'));
+    await tester.pumpAndSettle();
+    expect(find.text('Compte pour le mois de'), findsOneWidget);
+    await tester.tap(find.text('Décembre 2026'));
+    await tester.pump();
+    await tester.tap(find.text('Enregistrer'));
+    await tester.pumpAndSettle();
+    final op = store.operations.single;
+    expect(op.budgetMonth, DateTime(2026, 12));
+    expect(store.monthSummary(DateTime(2026, 11)).income, 0);
+    expect(store.monthSummary(DateTime(2026, 12)).income, 650000);
+  });
+
   testWidgets('« Saisir un revenu » (bilan) ouvre la saisie sur Revenu', (
     tester,
   ) async {

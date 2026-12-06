@@ -298,6 +298,86 @@ void main() {
     },
   );
 
+  test('bilan de la famille : chacun partage ou non son total', () async {
+    final local = await localPhone();
+    final service = HouseholdService(firestoreOverride: db);
+    final householdId = await service.createHousehold(
+      data: local.data,
+      memberId: 'uid-eudokia',
+      memberName: 'Eudokia',
+      oldMemberId: local.settings.memberId,
+    );
+    await db.collection('foyers').doc(householdId).update({
+      'membres': ['uid-eudokia', 'uid-awa'],
+      'noms.uid-awa': 'Awa',
+    });
+    final eudokia = await sharedPhone(householdId, 'uid-eudokia', 'Eudokia');
+    final awa = await sharedPhone(householdId, 'uid-awa', 'Awa');
+    final purse = await eudokia.addWallet(
+      name: 'Porte-monnaie',
+      type: WalletType.cash,
+      shared: false,
+    );
+    // Versement de 30 000, puis 8 000 dépensés pour soi.
+    await eudokia.addOperation(
+      type: OperationType.expense,
+      amount: 30000,
+      date: clock,
+      categoryId: 'cat-argent-personnel',
+      sourceWalletId: bank,
+      targetWalletId: purse.id,
+    );
+    await eudokia.addOperation(
+      type: OperationType.expense,
+      amount: 8000,
+      date: clock,
+      categoryId: 'cat-loisirs',
+      sourceWalletId: purse.id,
+      personal: true,
+    );
+    await eudokia.addOperation(
+      type: OperationType.expense,
+      amount: 15000,
+      date: clock,
+      categoryId: 'cat-alimentation',
+      sourceWalletId: cash,
+    );
+    await settle();
+    // Le foyer, sans l'argent de poche versé.
+    expect(awa.householdOwnSpending(clock), 15000);
+    expect(awa.partners, {'uid-eudokia': 'Eudokia'});
+    // Pas partagé : Awa ne voit rien.
+    expect(awa.sharedPersonalSpent('uid-eudokia', clock), isNull);
+
+    await eudokia.setSharePersonalTotal(true);
+    await settle();
+    expect(awa.sharedPersonalSpent('uid-eudokia', clock), 8000);
+    expect(awa.sharedPersonalSpent('uid-eudokia', DateTime(2026, 10)), 0);
+    // Seuls les totaux du mois sont dans le document du foyer.
+    final foyer = await db.collection('foyers').doc(householdId).get();
+    expect(foyer.data()!['totauxPerso'], {
+      'uid-eudokia': {'2026-11': 8000},
+    });
+
+    // Une nouvelle dépense met le total à jour.
+    await eudokia.addOperation(
+      type: OperationType.expense,
+      amount: 2000,
+      date: clock,
+      categoryId: 'cat-loisirs',
+      sourceWalletId: purse.id,
+      personal: true,
+    );
+    await settle();
+    expect(awa.sharedPersonalSpent('uid-eudokia', clock), 10000);
+
+    await eudokia.setSharePersonalTotal(false);
+    await settle();
+    expect(awa.sharedPersonalSpent('uid-eudokia', clock), isNull);
+    await eudokia.repository.close();
+    await awa.repository.close();
+  });
+
   test(
     'récurrence automatique : même identifiant sur les deux téléphones',
     () async {

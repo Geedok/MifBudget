@@ -108,6 +108,10 @@ class _QuickEntryScreenState extends State<QuickEntryScreen> {
   String? _fromId; // transfert
   String? _toId; // transfert
   late DateTime _date;
+
+  /// Revenu : compte pour le mois de sa date (0) ou le suivant (1), ex. le
+  /// salaire reçu le 25 qui sert au mois suivant.
+  int _monthOffset = 0;
   final _note = TextEditingController();
   bool _saving = false;
   bool _initialized = false;
@@ -127,6 +131,11 @@ class _QuickEntryScreenState extends State<QuickEntryScreen> {
       _digits = e.amount.toString();
       _categoryId = e.categoryId;
       _date = e.date;
+      final bm = e.budgetMonth;
+      if (e.type == OperationType.income && bm != null) {
+        _monthOffset =
+            (bm.year * 12 + bm.month) - (e.date.year * 12 + e.date.month);
+      }
       _note.text = e.note;
       _goalId = e.savingsGoalId;
       _projectId = e.projectId;
@@ -301,6 +310,9 @@ class _QuickEntryScreenState extends State<QuickEntryScreen> {
     final category = isTransfer ? null : _categoryId;
     final goalId = _type.isSavings ? _goalId : null;
     final projectId = type == OperationType.expense ? _projectId : null;
+    final budgetMonth = incoming && _monthOffset != 0
+        ? DateTime(_date.year, _date.month + _monthOffset)
+        : null;
     // Argent personnel (privé, hors chiffres du foyer) : dépense « pour
     // moi » payée avec un portefeuille personnel, ou revenu reçu sur l'un
     // d'eux.
@@ -334,6 +346,7 @@ class _QuickEntryScreenState extends State<QuickEntryScreen> {
         projectId: () => projectId,
         note: _note.text.trim(),
         personal: personal,
+        budgetMonth: () => budgetMonth,
       );
       if (mounted) Navigator.of(context).pop(EntryResult(draft));
       return;
@@ -352,6 +365,7 @@ class _QuickEntryScreenState extends State<QuickEntryScreen> {
         projectId: projectId,
         note: _note.text,
         personal: personal,
+        budgetMonth: budgetMonth,
       );
       result = EntryResult(op, created: true);
     } else if (_editing) {
@@ -366,6 +380,7 @@ class _QuickEntryScreenState extends State<QuickEntryScreen> {
         projectId: () => projectId,
         note: _note.text.trim(),
         personal: personal,
+        budgetMonth: () => budgetMonth,
       );
       await store.updateOperation(updated);
       result = EntryResult(updated);
@@ -381,6 +396,7 @@ class _QuickEntryScreenState extends State<QuickEntryScreen> {
         projectId: projectId,
         note: _note.text,
         personal: personal,
+        budgetMonth: budgetMonth,
       );
       result = EntryResult(op, created: true);
     }
@@ -612,6 +628,36 @@ class _QuickEntryScreenState extends State<QuickEntryScreen> {
                       onSelected: (d) => setState(() => _date = d),
                       onOther: _pickDate,
                     ),
+                    if (_type == OperationType.income) ...[
+                      const SizedBox(height: 12),
+                      _Label('Compte pour le mois de'),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          for (final offset in {0, 1, _monthOffset})
+                            _Chip(
+                              label: monthLabel(
+                                DateTime(_date.year, _date.month + offset),
+                              ),
+                              selected: _monthOffset == offset,
+                              onTap: () =>
+                                  setState(() => _monthOffset = offset),
+                            ),
+                        ],
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Text(
+                          'Ex. : un salaire reçu le 25 qui sert au mois '
+                          'suivant compte pour le mois suivant.',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: mif.textSecondary,
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                   const SizedBox(height: 12),
                   TextField(

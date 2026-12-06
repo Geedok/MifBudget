@@ -97,6 +97,8 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
             onChanged: (m) => setState(() => _month = m),
           ),
           const SizedBox(height: 4),
+          _PlanLine(month: month, budgeted: limitTotal),
+          const SizedBox(height: 12),
           if (budgets.isEmpty)
             MifCard(
               child: Column(
@@ -535,6 +537,73 @@ class _BudgetEditorScreenState extends State<BudgetEditorScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Revenus du mois, total budgétisé et ce qu'il reste à budgétiser : pour
+/// ne pas prévoir plus que ce qui est entré.
+class _PlanLine extends StatelessWidget {
+  const _PlanLine({required this.month, required this.budgeted});
+
+  final DateTime month;
+  final int budgeted;
+
+  @override
+  Widget build(BuildContext context) {
+    final store = StoreScope.of(context);
+    final mif = context.mif;
+    final income = store.monthSummary(month).income;
+    final rest = income - budgeted;
+    Widget figure(String label, String value, {Color? color}) => Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: TextStyle(fontSize: 12, color: mif.textSecondary)),
+          const SizedBox(height: 2),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                color: color ?? mif.text,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    return MifCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            // Libellés sur une ou deux lignes : les montants restent alignés.
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              figure('Revenus de ${monthName(month)}', formatAmount(income)),
+              figure('Budgétisé', formatAmount(budgeted)),
+              figure(
+                rest < 0 ? 'Budgétisé en trop' : 'Reste à budgétiser',
+                formatAmount(rest.abs()),
+                color: rest < 0 ? mif.statusOver : null,
+              ),
+            ],
+          ),
+          if (income == 0)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                'Aucun revenu compté pour ${monthName(month)} : à la saisie '
+                "d'un revenu, choisissez le mois pour lequel il compte.",
+                style: TextStyle(fontSize: 12, color: mif.textSecondary),
+              ),
+            ),
+        ],
       ),
     );
   }

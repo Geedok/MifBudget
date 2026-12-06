@@ -161,6 +161,18 @@ class FirestoreRepository extends BudgetRepository {
               for (final MapEntry(:key, :value) in (names ?? {}).entries)
                 if (value is String) key: value,
             });
+          final totals = (doc.data()?['totauxPerso'] as Map?)
+              ?.cast<String, Object?>();
+          data.sharedPersonalTotals
+            ..clear()
+            ..addAll({
+              for (final MapEntry(:key, :value) in (totals ?? {}).entries)
+                if (value is Map)
+                  key: {
+                    for (final MapEntry(key: m, value: v) in value.entries)
+                      if (m is String && v is num) m: v.toInt(),
+                  },
+            });
           if (!foyerFirst.isCompleted) {
             foyerFirst.complete();
           } else {
@@ -276,6 +288,23 @@ class FirestoreRepository extends BudgetRepository {
     _delete(_shared(Paths.operations).doc(id));
     _delete(_private(Paths.operations).doc(id));
     _rebuild();
+  }
+
+  @override
+  Future<void> sharePersonalTotals(
+    String memberId,
+    Map<String, int>? totals,
+  ) async {
+    if (totals == null) {
+      data.sharedPersonalTotals.remove(memberId);
+    } else {
+      data.sharedPersonalTotals[memberId] = totals;
+    }
+    unawaited(
+      _household
+          .update({'totauxPerso.$memberId': totals ?? FieldValue.delete()})
+          .catchError((Object _) {}),
+    );
   }
 
   @override

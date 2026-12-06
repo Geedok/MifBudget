@@ -37,6 +37,87 @@ void main() {
     automatic: automatic,
   );
 
+  test('revenu rattaché à un mois : le salaire du 25 compte pour le mois '
+      'suivant', () async {
+    final store = await newStore();
+    final nov = DateTime(2026, 11);
+    final dec = DateTime(2026, 12);
+    // Salaire récurrent du 25, compté pour le mois suivant.
+    final salary = await store.addRecurrence(
+      type: OperationType.income,
+      amount: 650000,
+      categoryId: 'cat-salaires',
+      targetWalletId: bank,
+      dayOfMonth: 25,
+      startMonth: nov,
+      nextMonth: true,
+    );
+    expect(salary.nextMonth, isTrue);
+    // Attendu pour décembre, pas pour novembre.
+    expect(store.expectedIncomes(dec), hasLength(1));
+    expect(store.expectedIncomes(nov), isEmpty);
+    final op = await store.confirmOccurrence(store.pendingOccurrences.single);
+    expect(op.date, DateTime(2026, 11, 25));
+    expect(op.budgetMonth, dec);
+    expect(store.monthSummary(nov).income, 0);
+    expect(store.monthSummary(dec).income, 650000);
+    // Il apparaît dans les opérations de décembre, et l'argent est bien
+    // sur le compte dès le 25.
+    expect(store.operationsInMonth(dec).map((o) => o.id), contains(op.id));
+    expect(
+      store.operationsInMonth(nov).map((o) => o.id),
+      isNot(contains(op.id)),
+    );
+    expect(store.walletBalance(bank), 1650000);
+
+    // Paiement reçu en décembre, compté pour décembre (le mois de sa date).
+    await store.addOperation(
+      type: OperationType.income,
+      amount: 80000,
+      date: DateTime(2026, 12, 3),
+      categoryId: 'cat-activites-annexes',
+      targetWalletId: bank,
+    );
+    expect(store.monthSummary(dec).income, 730000);
+
+    // Budgets : ce qui reste à budgétiser.
+    await store.setBudgets(dec, {
+      'cat-alimentation': 60000,
+      'cat-transport': 40000,
+    });
+    expect(store.budgetedTotal(dec), 100000);
+  });
+
+  test('un rattachement à un autre mois est enregistré', () async {
+    final repo = MemoryRepository();
+    final store = await newStore(repo);
+    await store.addOperation(
+      type: OperationType.income,
+      amount: 1000,
+      date: DateTime(2026, 11, 25),
+      targetWalletId: bank,
+      budgetMonth: DateTime(2026, 12, 15),
+    );
+    // Une dépense ne se rattache pas à un autre mois.
+    await store.addOperation(
+      type: OperationType.expense,
+      amount: 500,
+      date: DateTime(2026, 11, 25),
+      sourceWalletId: bank,
+      budgetMonth: DateTime(2026, 12),
+    );
+    final reopened = await BudgetStore.open(repo, clock: now);
+    final ops = reopened.operations;
+    expect(
+      ops.firstWhere((o) => o.type == OperationType.income).budgetMonth,
+      DateTime(2026, 12),
+    );
+    expect(
+      ops.firstWhere((o) => o.type == OperationType.expense).budgetMonth,
+      isNull,
+    );
+  });
+
   test('date de l\'échéance : le 31 devient le dernier jour du mois', () {
     final r = Recurrence(
       id: 'r',

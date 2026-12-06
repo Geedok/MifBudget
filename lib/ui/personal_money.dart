@@ -240,6 +240,26 @@ class _PersonalMoneyScreenState extends State<PersonalMoneyScreen> {
               ],
             ),
           ),
+          if (store.settings.householdId != null) ...[
+            const SizedBox(height: 12),
+            MifCard(
+              padding: EdgeInsets.zero,
+              child: SwitchListTile(
+                title: const Text('Partager le total avec mon conjoint'),
+                subtitle: Text(
+                  store.settings.sharePersonalTotal
+                      ? 'Votre conjoint voit le total de vos dépenses de '
+                            'chaque mois, pour le bilan de la famille. Jamais '
+                            'le détail ni le reste.'
+                      : 'Rien de votre argent personnel n\'est visible. '
+                            'Activez pour compter vos dépenses dans le bilan '
+                            'de la famille (le total seulement).',
+                ),
+                value: store.settings.sharePersonalTotal,
+                onChanged: store.setSharePersonalTotal,
+              ),
+            ),
+          ],
           if (byCategory.isNotEmpty) ...[
             _Header('Par catégorie'),
             MifCard(

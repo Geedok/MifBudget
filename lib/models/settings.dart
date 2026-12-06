@@ -26,6 +26,7 @@ class AppSettings {
     this.pinSalt,
     this.biometric = false,
     this.introSeen = false,
+    this.sharePersonalTotal = false,
   });
 
   final bool setupDone;
@@ -58,6 +59,10 @@ class AppSettings {
   /// Présentation de l'application déjà vue sur ce téléphone.
   final bool introSeen;
 
+  /// Montrer à mon conjoint le total du mois de mes dépenses personnelles
+  /// (jamais le détail ni le reste), pour le bilan de la famille.
+  final bool sharePersonalTotal;
+
   bool get locked => pinHash != null;
 
   AppSettings copyWith({
@@ -73,6 +78,7 @@ class AppSettings {
     String? Function()? pinSalt,
     bool? biometric,
     bool? introSeen,
+    bool? sharePersonalTotal,
   }) => AppSettings(
     setupDone: setupDone ?? this.setupDone,
     memberId: memberId ?? this.memberId,
@@ -88,6 +94,7 @@ class AppSettings {
     pinSalt: pinSalt != null ? pinSalt() : this.pinSalt,
     biometric: biometric ?? this.biometric,
     introSeen: introSeen ?? this.introSeen,
+    sharePersonalTotal: sharePersonalTotal ?? this.sharePersonalTotal,
   );
 
   Map<String, dynamic> toJson() => {
@@ -103,6 +110,7 @@ class AppSettings {
     'codeSel': pinSalt,
     'biometrie': biometric,
     'presentationVue': introSeen,
+    'partageTotalPerso': sharePersonalTotal,
   };
 
   factory AppSettings.fromJson(Map<String, dynamic> j) => AppSettings(
@@ -118,5 +126,6 @@ class AppSettings {
     pinSalt: j['codeSel'] as String?,
     biometric: j['biometrie'] as bool? ?? false,
     introSeen: j['presentationVue'] as bool? ?? false,
+    sharePersonalTotal: j['partageTotalPerso'] as bool? ?? false,
   );
 }

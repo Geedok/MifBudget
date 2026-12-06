@@ -33,6 +33,7 @@ class Operation {
     this.savingsGoalId,
     this.note = '',
     this.personal = false,
+    this.budgetMonth,
     required this.authorId,
     required this.createdAt,
     required this.updatedAt,
@@ -65,6 +66,11 @@ class Operation {
   /// auteur seul la voit) et hors chiffres du foyer (le versement mensuel y
   /// est déjà).
   final bool personal;
+
+  /// Revenu : mois pour lequel il compte, choisi à la saisie (premier jour
+  /// du mois), quand ce n'est pas le mois de sa date. Ex. le salaire reçu
+  /// le 25 novembre compte pour décembre.
+  final DateTime? budgetMonth;
   final String authorId;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -85,6 +91,7 @@ class Operation {
     String? Function()? recurrenceId,
     String? note,
     bool? personal,
+    DateTime? Function()? budgetMonth,
     DateTime? updatedAt,
     bool? deleted,
     DateTime? Function()? deletedAt,
@@ -105,6 +112,7 @@ class Operation {
     savingsGoalId: savingsGoalId != null ? savingsGoalId() : this.savingsGoalId,
     note: note ?? this.note,
     personal: personal ?? this.personal,
+    budgetMonth: budgetMonth != null ? budgetMonth() : this.budgetMonth,
     authorId: authorId,
     createdAt: createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -125,6 +133,7 @@ class Operation {
     'objectifEpargne': savingsGoalId,
     'note': note,
     'personnelle': personal,
+    'moisBudget': budgetMonth == null ? null : monthKey(budgetMonth!),
     'auteur': authorId,
     'creeLe': createdAt.toIso8601String(),
     'modifieLe': updatedAt.toIso8601String(),
@@ -145,6 +154,9 @@ class Operation {
     savingsGoalId: j['objectifEpargne'] as String?,
     note: j['note'] as String? ?? '',
     personal: j['personnelle'] as bool? ?? false,
+    budgetMonth: j['moisBudget'] == null
+        ? null
+        : DateTime.parse('${j['moisBudget']}-01'),
     authorId: j['auteur'] as String,
     createdAt: DateTime.parse(j['creeLe'] as String),
     updatedAt: DateTime.parse(j['modifieLe'] as String),

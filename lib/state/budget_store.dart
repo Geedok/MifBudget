@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
@@ -129,8 +131,77 @@ class BudgetStore extends ChangeNotifier {
       store.notifyListeners();
       store.processAutomaticRecurrences();
     });
+    store._sharePersonalTotalsIfNeeded();
     return store;
   }
+
+  @override
+  void notifyListeners() {
+    super.notifyListeners();
+    _sharePersonalTotalsIfNeeded();
+  }
+
+  // ------------------------------------------------- Bilan de la famille
+
+  /// Totaux de mes dépenses personnelles, par mois (« AAAA-MM »).
+  Map<String, int> myPersonalTotals() {
+    final totals = <String, int>{};
+    for (final o in operations) {
+      if (o.type != OperationType.expense || !o.personal) continue;
+      final key = monthKey(budgetMonthOf(o));
+      totals[key] = (totals[key] ?? 0) + o.amount;
+    }
+    return Map.fromEntries(
+      totals.entries.toList()..sort((a, b) => a.key.compareTo(b.key)),
+    );
+  }
+
+  String? _sharedSignature;
+
+  /// Envoie mes totaux au foyer quand je les partage et qu'ils ont changé.
+  void _sharePersonalTotalsIfNeeded() {
+    if (!settings.sharePersonalTotal || settings.householdId == null) return;
+    final totals = myPersonalTotals();
+    final signature = totals.entries
+        .map((e) => '${e.key}=${e.value}')
+        .join(',');
+    if (signature == _sharedSignature) return;
+    _sharedSignature = signature;
+    unawaited(_repo.sharePersonalTotals(settings.memberId, totals));
+  }
+
+  /// Chacun décide : partager ou non le total du mois de ses dépenses
+  /// personnelles (jamais le détail ni le reste).
+  Future<void> setSharePersonalTotal(bool share) async {
+    _sharedSignature = null;
+    await updateSettings(settings.copyWith(sharePersonalTotal: share));
+    if (!share) await _repo.sharePersonalTotals(settings.memberId, null);
+  }
+
+  /// Dépenses personnelles d'un autre membre pour le mois : null s'il ne
+  /// partage pas son total.
+  int? sharedPersonalSpent(String memberId, DateTime month) {
+    final totals = _data.sharedPersonalTotals[memberId];
+    if (totals == null) return null;
+    return totals[monthKey(month)] ?? 0;
+  }
+
+  /// Versements du foyer vers l'argent personnel (des deux) du mois : une
+  /// dépense du foyer qui alimente un portefeuille.
+  int allowancesIn(DateTime month) => householdOperationsInMonth(month)
+      .where((o) => o.type == OperationType.expense && o.targetWalletId != null)
+      .fold(0, (sum, o) => sum + o.amount);
+
+  /// Dépenses du foyer sans l'argent de poche versé (il est compté dans
+  /// les dépenses personnelles de chacun).
+  int householdOwnSpending(DateTime month) =>
+      monthSummary(month).expense - allowancesIn(month);
+
+  /// Les autres membres du foyer (prénom), pour le bilan de la famille.
+  Map<String, String> get partners => {
+    for (final MapEntry(:key, :value) in _data.memberNames.entries)
+      if (key != settings.memberId) key: value,
+  };
 
   /// Version 0.3.0 → comptes épargne. Les épargnes étaient des enveloppes
   /// dans les portefeuilles courants : on crée un portefeuille « Compte
@@ -395,9 +466,21 @@ class BudgetStore extends ChangeNotifier {
     return null;
   }
 
-  List<Operation> operationsInMonth(DateTime month) => operations
-      .where((o) => o.date.year == month.year && o.date.month == month.month)
-      .toList();
+  /// Mois pour lequel compte une opération : celui choisi pour un revenu
+  /// (ex. le salaire du 25 novembre compte pour décembre), sinon celui de
+  /// sa date.
+  DateTime budgetMonthOf(Operation o) {
+    final m = o.type == OperationType.income ? o.budgetMonth : null;
+    return m == null
+        ? DateTime(o.date.year, o.date.month)
+        : DateTime(m.year, m.month);
+  }
+
+  /// Opérations qui comptent pour ce mois.
+  List<Operation> operationsInMonth(DateTime month) => operations.where((o) {
+    final m = budgetMonthOf(o);
+    return m.year == month.year && m.month == month.month;
+  }).toList();
 
   /// Opération du foyer (visible des deux) : tout sauf l'argent personnel
   /// (dépense « pour moi », revenu reçu sur un portefeuille personnel,
@@ -763,6 +846,9 @@ class BudgetStore extends ChangeNotifier {
       projectId: r.projectId,
       recurrenceId: r.id,
       note: r.note,
+      budgetMonth: r.nextMonth && r.type == OperationType.income
+          ? DateTime(o.month.year, o.month.month + 1)
+          : null,
       authorId: settings.memberId,
       createdAt: t,
       updatedAt: t,
@@ -784,6 +870,7 @@ class BudgetStore extends ChangeNotifier {
       projectId: d.projectId,
       recurrenceId: d.recurrenceId,
       note: d.note,
+      budgetMonth: d.budgetMonth,
     );
   }
 
@@ -803,6 +890,7 @@ class BudgetStore extends ChangeNotifier {
       projectId: d.projectId,
       recurrenceId: d.recurrenceId,
       note: d.note,
+      budgetMonth: d.budgetMonth,
       deleted: true,
     );
   }
@@ -842,6 +930,7 @@ class BudgetStore extends ChangeNotifier {
     required DateTime startMonth,
     DateTime? endMonth,
     bool automatic = false,
+    bool nextMonth = false,
     String? linkedOperationId,
   }) async {
     final t = now();
@@ -861,6 +950,7 @@ class BudgetStore extends ChangeNotifier {
           ? null
           : DateTime(endMonth.year, endMonth.month),
       automatic: automatic,
+      nextMonth: nextMonth && type == OperationType.income,
       createdAt: t,
       updatedAt: t,
     );
@@ -886,11 +976,20 @@ class BudgetStore extends ChangeNotifier {
     await processAutomaticRecurrences();
   }
 
-  /// Revenus récurrents du mois pas encore reçus.
-  List<Occurrence> expectedIncomes(DateTime month) =>
-      remainingInMonth(month)
-          .where((o) => o.recurrence.type == OperationType.income)
-          .toList();
+  /// Revenus récurrents qui compteront pour ce mois, pas encore reçus
+  /// (ceux « du mois suivant » arrivent le mois d'avant).
+  List<Occurrence> expectedIncomes(DateTime month) => [
+    for (final o in remainingInMonth(DateTime(month.year, month.month - 1)))
+      if (o.recurrence.type == OperationType.income && o.recurrence.nextMonth)
+        o,
+    for (final o in remainingInMonth(month))
+      if (o.recurrence.type == OperationType.income && !o.recurrence.nextMonth)
+        o,
+  ]..sort((a, b) => a.date.compareTo(b.date));
+
+  /// Total des plafonds de budget du mois.
+  int budgetedTotal(DateTime month) =>
+      budgetsFor(month).fold(0, (sum, b) => sum + b.limit);
 
   /// Dépenses récurrentes du mois pas encore enregistrées (toutes ou d'une
   /// catégorie principale).
@@ -1404,6 +1503,7 @@ class BudgetStore extends ChangeNotifier {
     String note = '',
     bool deleted = false,
     bool personal = false,
+    DateTime? budgetMonth,
   }) async {
     final t = now();
     final op = Operation(
@@ -1420,6 +1520,9 @@ class BudgetStore extends ChangeNotifier {
       deleted: deleted,
       deletedAt: deleted ? t : null,
       personal: personal,
+      budgetMonth: type == OperationType.income && budgetMonth != null
+          ? DateTime(budgetMonth.year, budgetMonth.month)
+          : null,
       note: note.trim(),
       authorId: settings.memberId,
       createdAt: t,
