@@ -282,6 +282,9 @@ void main() {
     await tester.ensureVisible(find.text('Décembre 2026'));
     await tester.pumpAndSettle();
     expect(find.text('Compte pour le mois de'), findsOneWidget);
+    // Mois précédent, du jour, suivant.
+    expect(find.text('Octobre 2026'), findsOneWidget);
+    expect(find.text('Novembre 2026'), findsWidgets);
     await tester.tap(find.text('Décembre 2026'));
     await tester.pump();
     await tester.tap(find.text('Enregistrer'));

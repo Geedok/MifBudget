@@ -109,8 +109,9 @@ class _QuickEntryScreenState extends State<QuickEntryScreen> {
   String? _toId; // transfert
   late DateTime _date;
 
-  /// Revenu : compte pour le mois de sa date (0) ou le suivant (1), ex. le
-  /// salaire reçu le 25 qui sert au mois suivant.
+  /// Revenu : compte pour le mois de sa date (0), le précédent (-1) ou le
+  /// suivant (1), choisi à la saisie (ex. salaire reçu le 25, noté plus
+  /// tard, qui sert au mois suivant).
   int _monthOffset = 0;
   final _note = TextEditingController();
   bool _saving = false;
@@ -635,7 +636,7 @@ class _QuickEntryScreenState extends State<QuickEntryScreen> {
                         spacing: 8,
                         runSpacing: 4,
                         children: [
-                          for (final offset in {0, 1, _monthOffset})
+                          for (final offset in {-1, 0, 1, _monthOffset})
                             _Chip(
                               label: monthLabel(
                                 DateTime(_date.year, _date.month + offset),
@@ -649,8 +650,8 @@ class _QuickEntryScreenState extends State<QuickEntryScreen> {
                       Padding(
                         padding: const EdgeInsets.only(top: 6),
                         child: Text(
-                          'Ex. : un salaire reçu le 25 qui sert au mois '
-                          'suivant compte pour le mois suivant.',
+                          'Le mois pour lequel ce revenu compte, quel que '
+                          'soit le jour où il est reçu ou noté.',
                           style: TextStyle(
                             fontSize: 12,
                             color: mif.textSecondary,
